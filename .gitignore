@@ -1,0 +1,17 @@
+# Build outputs & object files
+build/
+bin/
+obj/
+.vs/
+*.exe
+*.o
+*.obj
+*.pdb
+*.ilk
+*.suo
+*.user
+*.sln.docstates
+
+# Temporary screenshots / archives
+*.bmp
+*.zip
