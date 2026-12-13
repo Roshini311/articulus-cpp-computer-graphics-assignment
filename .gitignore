@@ -4,6 +4,7 @@ bin/
 obj/
 dist/
 _site/
+.netlify/
 .vs/
 *.exe
 *.o
