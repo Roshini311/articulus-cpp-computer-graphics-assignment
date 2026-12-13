@@ -1,0 +1,98 @@
+name: Build Windows Binaries and Deploy Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-and-release
+  cancel-in-progress: true
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup MSYS2 UCRT64 with GCC and FreeGLUT
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: false
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-freeglut
+            mingw-w64-ucrt-x86_64-make
+
+      - name: Build both applications and run unit tests
+        shell: msys2 {0}
+        run: |
+          WIN_PREFIX="$(cygpath -m /ucrt64)"
+          mingw32-make MINGW_PREFIX="$WIN_PREFIX" all
+          mingw32-make MINGW_PREFIX="$WIN_PREFIX" test
+
+      - name: Package standalone Windows executables
+        shell: msys2 {0}
+        run: |
+          mkdir -p dist
+          cp build/Problem1_CircleRasterization.exe dist/
+          cp build/Problem2_BestFitCircle.exe dist/
+          cp build/UnitTests.exe dist/
+          cp /ucrt64/bin/libfreeglut.dll dist/
+          cp /ucrt64/bin/libgcc_s_seh-1.dll dist/
+          cp /ucrt64/bin/libstdc++-6.dll dist/
+          cp /ucrt64/bin/libwinpthread-1.dll dist/
+          cp README.md dist/
+          powershell.exe -NoProfile -Command "Compress-Archive -Path 'dist\*' -DestinationPath 'Articulus_Windows_Binaries.zip' -Force"
+
+      - name: Upload Windows binaries artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Articulus_Windows_Binaries
+          path: Articulus_Windows_Binaries.zip
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0-latest
+          name: Articulus C++ Assignment — Windows Binaries
+          body: |
+            Automated Windows build (MSYS2 UCRT64 `g++` + FreeGLUT) of:
+            - `Problem1_CircleRasterization.exe`
+            - `Problem2_BestFitCircle.exe`
+            - `UnitTests.exe` (all unit tests passing in CI)
+          files: Articulus_Windows_Binaries.zip
+
+  deploy-pages:
+    needs: build-windows
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Generate showcase site
+        run: python3 .github/scripts/generate_site.py
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

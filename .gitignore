@@ -2,6 +2,8 @@
 build/
 bin/
 obj/
+dist/
+_site/
 .vs/
 *.exe
 *.o

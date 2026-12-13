@@ -1,3 +1,7 @@
+ifeq ($(OS),Windows_NT)
+SHELL := cmd.exe
+endif
+
 CXX := g++
 CXXFLAGS := -std=c++17 -Wall -Wextra -Werror -O2
 MINGW_PREFIX ?= C:/msys64/ucrt64
